@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Mail } from "lucide-react";
+import { KeyRound, Loader2, Mail } from "lucide-react";
 import {
   Dialog,
   DialogDescription,
@@ -19,16 +19,36 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, onOpenChange }: AuthModalProps) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
+      if (mode === "forgot") {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+
+        const data = (await res.json()) as { error?: string; message?: string };
+        if (!res.ok) {
+          throw new Error(data.error || "Could not send reset link");
+        }
+
+        toast.success(
+          data.message ||
+            "If an account exists for that email, a reset link has been sent."
+        );
+        setMode("signin");
+        return;
+      }
+
       const endpoint =
         mode === "signin" ? "/api/auth/login" : "/api/auth/register";
       const res = await fetch(endpoint, {
@@ -64,15 +84,19 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         <DialogTitle>
           {mode === "signin"
             ? "Sign in to DealDrop"
-            : "Create your DealDrop account"}
+            : mode === "signup"
+              ? "Create your DealDrop account"
+              : "Reset your password"}
         </DialogTitle>
         <DialogDescription>
-          Track product prices across stores and get instant drop alerts.
+          {mode === "forgot"
+            ? "Enter your email and we'll send you a link to reset your password."
+            : "Track product prices across stores and get instant drop alerts."}
         </DialogDescription>
       </DialogHeader>
 
       <div className="space-y-4">
-        <form onSubmit={handleEmailAuth} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3">
           {mode === "signup" && (
             <div className="space-y-1.5">
               <Label htmlFor="auth-name">Name (optional)</Label>
@@ -98,26 +122,45 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="auth-password">Password</Label>
-            <Input
-              id="auth-password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
-              required
-            />
-          </div>
+          {mode !== "forgot" && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="auth-password">Password</Label>
+                {mode === "signin" && (
+                  <button
+                    type="button"
+                    onClick={() => setMode("forgot")}
+                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <Input
+                id="auth-password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={6}
+                required
+              />
+            </div>
+          )}
 
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
+            ) : mode === "forgot" ? (
+              <KeyRound className="h-4 w-4" />
             ) : (
               <Mail className="h-4 w-4" />
             )}
-            {mode === "signin" ? "Sign In" : "Create Account"}
+            {mode === "signin"
+              ? "Sign In"
+              : mode === "signup"
+                ? "Create Account"
+                : "Send Reset Link"}
           </Button>
         </form>
 
@@ -135,7 +178,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
             </>
           ) : (
             <>
-              Already have an account?{" "}
+              Remember your password?{" "}
               <button
                 type="button"
                 className="font-medium text-primary hover:underline cursor-pointer"

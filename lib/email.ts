@@ -26,7 +26,8 @@ export async function sendPriceDropEmail({
   }
 
   const resend = new Resend(apiKey);
-  const from = process.env.RESEND_FROM_EMAIL || "DealDrop <onboarding@resend.dev>";
+  const from =
+    process.env.RESEND_FROM_EMAIL || "DealDrop <onboarding@resend.dev>";
   const dropAmount = oldPrice - newPrice;
   const dropPercent = Math.round((dropAmount / oldPrice) * 100);
 
@@ -63,6 +64,52 @@ export async function sendPriceDropEmail({
     from,
     to,
     subject: `Price Drop (-${dropPercent}%): ${productName}`,
+    html,
+  });
+
+  if (error) {
+    return { sent: false, reason: error.message };
+  }
+
+  return { sent: true };
+}
+
+export async function sendPasswordResetEmail({
+  to,
+  resetUrl,
+}: {
+  to: string;
+  resetUrl: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { sent: false, reason: "RESEND_API_KEY not configured" };
+  }
+
+  const resend = new Resend(apiKey);
+  const from =
+    process.env.RESEND_FROM_EMAIL || "DealDrop <onboarding@resend.dev>";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+      <span style="background: #ea580c; color: #fff; font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 12px;">DEALDROP</span>
+      <h2 style="margin: 16px 0 8px; color: #0f172a; font-size: 20px;">Reset your password</h2>
+      <p style="margin: 0 0 20px; color: #475569; font-size: 14px; line-height: 1.5;">
+        We received a request to reset your DealDrop password. Click the button below to choose a new password. This link expires in 1 hour.
+      </p>
+      <a href="${resetUrl}" style="display: inline-block; background: #ea580c; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px;">
+        Reset Password
+      </a>
+      <p style="margin: 20px 0 0; color: #94a3b8; font-size: 12px;">
+        If you didn't request this, you can safely ignore this email.
+      </p>
+    </div>
+  `;
+
+  const { error } = await resend.emails.send({
+    from,
+    to,
+    subject: "Reset your DealDrop password",
     html,
   });
 
